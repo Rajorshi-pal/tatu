@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PulseCare AI - Emergency Triage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen p-6">
+    <div class="max-w-6xl mx-auto space-y-8">
+        <!-- Header -->
+        <header class="flex justify-between items-center border-b border-slate-800 pb-4">
+            <h1 class="text-3xl font-bold text-red-500 flex items-center gap-2">
+                <span>🚑</span> PulseCare AI
+            </h1>
+            <span class="bg-red-500/10 text-red-400 border border-red-500/20 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider">
+                Live Emergency Triage System
+            </span>
+        </header>
+
+        <div class="grid md:grid-cols-3 gap-8">
+            <!-- Patient Intake Form -->
+            <div class="bg-slate-800 p-6 rounded-xl border border-slate-700 h-fit">
+                <h2 class="text-xl font-semibold mb-4 text-slate-200">Patient Intake</h2>
+                <form id="triageForm" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Patient Name</label>
+                        <input type="text" id="name" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Age</label>
+                        <input type="number" id="age" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-red-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Symptoms & Clinical Details</label>
+                        <textarea id="symptoms" rows="4" required placeholder="e.g., Severe chest pain radiating to left arm, shortness of breath..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-red-500"></textarea>
+                    </div>
+                    <button type="submit" id="submitBtn" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-lg transition-colors flex justify-center items-center gap-2">
+                        <span>Analyze & Triage</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Priority Live Dashboard -->
+            <div class="md:col-span-2 bg-slate-800 p-6 rounded-xl border border-slate-700">
+                <h2 class="text-xl font-semibold mb-4 text-slate-200 flex justify-between items-center">
+                    <span>Live Doctor Queue</span>
+                    <span class="text-xs text-slate-400 font-normal">Sorted by Urgency Priority</span>
+                </h2>
+                <div id="patientList" class="space-y-3">
+                    <p class="text-slate-500 text-center py-8">No active patient records. Submit a case on the left to test triage.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('triageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            btn.innerText = 'AI Analyzing...';
+            btn.disabled = true;
+
+            const payload = {
+                name: document.getElementById('name').value,
+                age: document.getElementById('age').value,
+                symptoms: document.getElementById('symptoms').value
+            };
+
+            try {
+                await fetch('/api/triage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                document.getElementById('triageForm').reset();
+                loadQueue();
+            } catch (err) {
+                alert('Triage analysis failed. Check backend connection.');
+            } finally {
+                btn.innerText = 'Analyze & Triage';
+                btn.disabled = false;
+            }
+        });
+
+        async function loadQueue() {
+            const res = await fetch('/api/patients');
+            const data = await res.json();
+            const container = document.getElementById('patientList');
+            if (data.length === 0) return;
+
+            container.innerHTML = data.map(p => {
+                const colors = {
+                    'Critical': 'bg-red-950 border-red-600 text-red-200',
+                    'Moderate': 'bg-amber-950 border-amber-600 text-amber-200',
+                    'Low': 'bg-emerald-950 border-emerald-600 text-emerald-200'
+                }[p.urgency] || 'bg-slate-900 border-slate-700 text-slate-200';
+
+                return `
+                    <div class="p-4 rounded-lg border ${colors} flex justify-between items-start">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-3">
+                                <span class="font-bold text-lg text-white">${p.name}</span>
+                                <span class="text-xs text-slate-400">Age: ${p.age}</span>
+                                <span class="text-xs bg-slate-900 px-2 py-0.5 rounded border border-slate-700 font-mono">Dept: ${p.department}</span>
+                            </div>
+                            <p class="text-sm text-slate-300"><strong>Symptoms:</strong> ${p.symptoms}</p>
+                            <p class="text-xs text-slate-400 italic">"${p.summary}"</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-bold uppercase tracking-wider block">${p.urgency}</span>
+                            <span class="text-2xl font-black font-mono">Score: ${p.priority_score}/10</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        setInterval(loadQueue, 3000);
+    </script>
+</body>
+</html>
